@@ -131,6 +131,7 @@ $validator = new UrlValidator(options: [
 > [!WARNING]
 > - Only list hostnames whose DNS you control.
 > - List individual services rather than whole internal domains. Every listed host is reachable by anyone who can make your app send a request to it.
+> - Only enable `allowLoopbackForPrivateHosts` in development, and avoid wildcard patterns when it’s enabled. A pattern like `*.ddev.site` matches every subdomain, and they all resolve to `127.0.0.1` in public DNS, so any URL on them can reach every port on the server itself.
 
 ### Pinning with curl
 
