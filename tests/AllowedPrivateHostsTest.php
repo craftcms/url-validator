@@ -129,6 +129,21 @@ it('only allows loopback IPs for allowlisted hosts', function () {
         ->toThrow(UrlValidationException::class, 'resolves to an invalid IP address');
 });
 
+it('keeps explicitly disallowed loopback IPs blocked', function (string $ip, array $options) {
+    $validator = new UrlValidator(fn (): array => [$ip], [
+        'allowedPrivateHosts' => ['site.test'],
+        'allowLoopbackForPrivateHosts' => true,
+        ...$options,
+    ]);
+
+    expect(fn () => $validator->validate('http://site.test/'))
+        ->toThrow(UrlValidationException::class, 'resolves to an invalid IP address');
+})->with([
+    'ipv4 address' => ['127.0.0.1', ['disallowedIpv4Addresses' => ['127.0.0.1']]],
+    'ipv4 range' => ['127.0.0.5', ['disallowedIpv4Ranges' => [['127.0.0.0', 8]]]],
+    'ipv6 address' => ['::1', ['disallowedIpv6Addresses' => ['0:0:0:0:0:0:0:1']]],
+]);
+
 it('still rejects other disallowed IPs if loopback IPs are allowed', function (string $ip) {
     $validator = new UrlValidator(fn (): array => [$ip], [
         'allowedPrivateHosts' => ['site.test'],

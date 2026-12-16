@@ -278,10 +278,6 @@ class UrlValidator
             return false;
         }
 
-        if ($allowPrivate && $this->allowLoopbackForPrivateHosts && $this->isLoopback($packed)) {
-            return true;
-        }
-
         return match (strlen($packed)) {
             4 => $this->validateIpv4($ip, $allowPrivate),
             16 => $this->validateIpv6($ip, $packed, $allowPrivate),
@@ -301,6 +297,11 @@ class UrlValidator
             }
         }
 
+        // 127.0.0.0/8, after the explicit deny rules above
+        if ($allowPrivate && $this->allowLoopbackForPrivateHosts && str_starts_with($ip, '127.')) {
+            return true;
+        }
+
         $flags = $allowPrivate ? $this->ipv4FilterFlags & ~FILTER_FLAG_NO_PRIV_RANGE : $this->ipv4FilterFlags;
 
         return filter_var($ip, FILTER_VALIDATE_IP, $flags) !== false;
@@ -308,6 +309,18 @@ class UrlValidator
 
     private function validateIpv6(string $ip, string $packed, bool $allowPrivate): bool
     {
+        // compare the packed forms, so that equivalent spellings of an address can’t slip through
+        foreach ($this->disallowedIpv6Addresses as $disallowedIp) {
+            if (@inet_pton($disallowedIp) === $packed) {
+                return false;
+            }
+        }
+
+        // ::1, after the explicit deny rules above, since the IPv4-compatible prefix below would reject it
+        if ($allowPrivate && $this->allowLoopbackForPrivateHosts && $packed === inet_pton('::1')) {
+            return true;
+        }
+
         // Reject any IPv6 address that embeds or tunnels an IPv4 address. We never
         // legitimately need to fetch a file over one, and they’re a common way to
         // smuggle a target past IPv6-only checks (e.g. 64:ff9b::7f00:1 → 127.0.0.1).
@@ -325,13 +338,6 @@ class UrlValidator
             }
         }
 
-        // compare the packed forms, so that equivalent spellings of an address can’t slip through
-        foreach ($this->disallowedIpv6Addresses as $disallowedIp) {
-            if (@inet_pton($disallowedIp) === $packed) {
-                return false;
-            }
-        }
-
         // Site-local fec0::/10 (deprecated, RFC 3879) — PHP doesn’t flag it reserved
         if (ord($packed[0]) === 0xFE && (ord($packed[1]) & 0xC0) === 0xC0) {
             return false;
@@ -340,17 +346,6 @@ class UrlValidator
         $flags = $allowPrivate ? $this->ipv6FilterFlags & ~FILTER_FLAG_NO_PRIV_RANGE : $this->ipv6FilterFlags;
 
         return filter_var($ip, FILTER_VALIDATE_IP, $flags) !== false;
-    }
-
-    /**
-     * Returns whether a packed IP address is a loopback address (`127.0.0.0/8` or `::1`).
-     *
-     * IPv4-mapped forms such as `::ffff:127.0.0.1` don’t count, so they stay rejected.
-     */
-    private function isLoopback(string $packed): bool
-    {
-        return (strlen($packed) === 4 && ord($packed[0]) === 127)
-            || $packed === str_repeat("\x00", 15)."\x01";
     }
 
     /**
