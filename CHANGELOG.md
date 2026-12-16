@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Added the `allowLoopbackForPrivateHosts` option, which lets the hosts in `allowedPrivateHosts` also resolve to loopback addresses.
+- Hostnames that DNS can’t resolve are now looked up in the hosts file. ([craftcms/feed-me#1810](https://github.com/craftcms/feed-me/issues/1810))
+
 ## 1.2.0 - 2026-10-09 
 
 - Added `UrlValidator::curlResolve()`.

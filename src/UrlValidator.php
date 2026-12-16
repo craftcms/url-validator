@@ -98,10 +98,17 @@ class UrlValidator
     private array $allowedPrivateHosts = [];
 
     /**
+     * @var bool Whether the hosts in `allowedPrivateHosts` can also resolve to loopback addresses (`127.0.0.0/8` and `::1`).
+     *
+     * This is meant for local development, e.g. when an app fetches URLs from its own local site.
+     */
+    private bool $allowLoopbackForPrivateHosts = false;
+
+    /**
      * @param  callable(string):string[]|null  $resolver  A custom hostname resolver, primarily
      *                                                    useful for testing. Receives a hostname and should return its IP addresses. Defaults to
-     *                                                    resolving against the system DNS via [[resolveHostIps()]].
-     * @param  array{allowedSchemes?:string[],disallowedHostnames?:string[],disallowedIpv4Addresses?:string[],disallowedIpv4Ranges?:array{0:string,1:int}[],disallowedIpv6Addresses?:string[],ipv4FilterFlags?:int,ipv6FilterFlags?:int,allowedPrivateHosts?:string[]}|null  $options  Overrides for the default validation rules. Any key that’s omitted falls back to its default. `ipv4FilterFlags`/`ipv6FilterFlags` are combined with `FILTER_FLAG_IPV4`/`FILTER_FLAG_IPV6` respectively, so those don’t need to be included.
+     *                                                    resolving against the system DNS and hosts file via [[resolveHostIps()]].
+     * @param  array{allowedSchemes?:string[],disallowedHostnames?:string[],disallowedIpv4Addresses?:string[],disallowedIpv4Ranges?:array{0:string,1:int}[],disallowedIpv6Addresses?:string[],ipv4FilterFlags?:int,ipv6FilterFlags?:int,allowedPrivateHosts?:string[],allowLoopbackForPrivateHosts?:bool}|null  $options  Overrides for the default validation rules. Any key that’s omitted falls back to its default. `ipv4FilterFlags`/`ipv6FilterFlags` are combined with `FILTER_FLAG_IPV4`/`FILTER_FLAG_IPV6` respectively, so those don’t need to be included.
      *
      * @throws \InvalidArgumentException if an `allowedPrivateHosts` entry isn’t a valid pattern.
      */
@@ -132,6 +139,8 @@ class UrlValidator
                     $options['allowedPrivateHosts'],
                 );
             }
+
+            $this->allowLoopbackForPrivateHosts = (bool) ($options['allowLoopbackForPrivateHosts'] ?? false);
         }
     }
 
@@ -253,7 +262,8 @@ class UrlValidator
      *
      * Rejects private, reserved, loopback, link-local, CGNAT, and cloud-metadata
      * addresses, as well as IPv6 addresses that embed or tunnel an IPv4 address.
-     * Private addresses are allowed when `$allowPrivate` is true.
+     * Private addresses are allowed when `$allowPrivate` is true, and so are loopback
+     * addresses if the `allowLoopbackForPrivateHosts` option is enabled.
      */
     public function validateIp(string $ip, bool $allowPrivate = false): bool
     {
@@ -266,6 +276,10 @@ class UrlValidator
         if ($packed === false) {
             // not a valid IP address
             return false;
+        }
+
+        if ($allowPrivate && $this->allowLoopbackForPrivateHosts && $this->isLoopback($packed)) {
+            return true;
         }
 
         return match (strlen($packed)) {
@@ -326,6 +340,17 @@ class UrlValidator
         $flags = $allowPrivate ? $this->ipv6FilterFlags & ~FILTER_FLAG_NO_PRIV_RANGE : $this->ipv6FilterFlags;
 
         return filter_var($ip, FILTER_VALIDATE_IP, $flags) !== false;
+    }
+
+    /**
+     * Returns whether a packed IP address is a loopback address (`127.0.0.0/8` or `::1`).
+     *
+     * IPv4-mapped forms such as `::ffff:127.0.0.1` don’t count, so they stay rejected.
+     */
+    private function isLoopback(string $packed): bool
+    {
+        return (strlen($packed) === 4 && ord($packed[0]) === 127)
+            || $packed === str_repeat("\x00", 15)."\x01";
     }
 
     /**
@@ -396,6 +421,9 @@ class UrlValidator
     /**
      * Resolves a hostname to all of its IPv4 and IPv6 addresses.
      *
+     * Hostnames that DNS can’t resolve are looked up in the hosts file (e.g. `/etc/hosts`),
+     * which only returns IPv4 addresses.
+     *
      * @return string[]
      */
     protected function resolveHostIps(string $host): array
@@ -409,6 +437,11 @@ class UrlValidator
                     $ips[] = $ip;
                 }
             }
+        }
+
+        if (empty($ips)) {
+            // dns_get_record() ignores the hosts file, but gethostbynamel() doesn’t
+            $ips = gethostbynamel($host) ?: [];
         }
 
         return array_values(array_unique($ips));
