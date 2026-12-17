@@ -60,8 +60,8 @@ class GuzzleMiddleware
     /**
      * Adds the middleware to the client’s handler stack. Returns false if the client doesn’t use one.
      *
-     * This relies on `Client::getConfig()`, which is deprecated in Guzzle 7, so prefer [[push()]]
-     * when you create the handler stack yourself.
+     * This relies on `Client::getConfig()`, which is deprecated in Guzzle 7 and removed from
+     * `ClientInterface` in Guzzle 8, so prefer [[push()]] when you create the handler stack yourself.
      */
     public static function attach(Client $client, ?UrlValidator $validator = null): bool
     {

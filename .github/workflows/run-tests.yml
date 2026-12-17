@@ -23,8 +23,9 @@ jobs:
       fail-fast: true
       matrix:
         php: [8.2, 8.3, 8.4, 8.5]
+        guzzle: ['^7.0', '^8.0']
 
-    name: P${{ matrix.php }}
+    name: P${{ matrix.php }} - Guzzle ${{ matrix.guzzle }}
 
     steps:
       - name: Checkout code
@@ -43,7 +44,9 @@ jobs:
           echo "::add-matcher::${{ runner.tool_cache }}/phpunit.json"
 
       - name: Install dependencies
-        run: composer update --prefer-dist --no-interaction
+        run: |
+          composer require --dev "guzzlehttp/guzzle:${{ matrix.guzzle }}" --no-update --no-interaction
+          composer update --prefer-dist --no-interaction
 
       - name: List Installed Dependencies
         run: composer show -D
