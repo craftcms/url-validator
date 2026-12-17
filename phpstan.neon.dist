@@ -3,3 +3,9 @@ parameters:
     paths:
         - src
     tmpDir: build/phpstan
+    ignoreErrors:
+        # Guzzle 8 made HandlerStack generic, Guzzle 7 didn't
+        -
+            identifier: missingType.generics
+            path: src/GuzzleMiddleware.php
+            reportUnmatched: false
