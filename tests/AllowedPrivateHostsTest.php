@@ -104,6 +104,64 @@ it('rejects invalid patterns', function (mixed $pattern) {
     'null' => [null],
 ]);
 
+it('lets allowlisted hosts resolve to loopback IPs if enabled', function (array $resolvedIps) {
+    $validator = new UrlValidator(fn (): array => $resolvedIps, [
+        'allowedPrivateHosts' => ['site.test'],
+        'allowLoopbackForPrivateHosts' => true,
+    ]);
+
+    expect($validator->validate('http://site.test/'))->toBe($resolvedIps);
+})->with([
+    'ipv4 loopback' => [['127.0.0.1']],
+    'other 127/8 address' => [['127.1.2.3']],
+    'ipv6 loopback' => [['::1']],
+    'ipv6 loopback, long form' => [['0:0:0:0:0:0:0:1']],
+    'loopback and private' => [['127.0.0.1', '10.0.0.5']],
+]);
+
+it('only allows loopback IPs for allowlisted hosts', function () {
+    $validator = new UrlValidator(fn (): array => ['127.0.0.1'], [
+        'allowedPrivateHosts' => ['site.test'],
+        'allowLoopbackForPrivateHosts' => true,
+    ]);
+
+    expect(fn () => $validator->validate('http://localhost/'))
+        ->toThrow(UrlValidationException::class, 'resolves to an invalid IP address');
+});
+
+it('keeps explicitly disallowed loopback IPs blocked', function (string $ip, array $options) {
+    $validator = new UrlValidator(fn (): array => [$ip], [
+        'allowedPrivateHosts' => ['site.test'],
+        'allowLoopbackForPrivateHosts' => true,
+        ...$options,
+    ]);
+
+    expect(fn () => $validator->validate('http://site.test/'))
+        ->toThrow(UrlValidationException::class, 'resolves to an invalid IP address');
+})->with([
+    'ipv4 address' => ['127.0.0.1', ['disallowedIpv4Addresses' => ['127.0.0.1']]],
+    'ipv4 range' => ['127.0.0.5', ['disallowedIpv4Ranges' => [['127.0.0.0', 8]]]],
+    'ipv6 address' => ['::1', ['disallowedIpv6Addresses' => ['0:0:0:0:0:0:0:1']]],
+]);
+
+it('still rejects other disallowed IPs if loopback IPs are allowed', function (string $ip) {
+    $validator = new UrlValidator(fn (): array => [$ip], [
+        'allowedPrivateHosts' => ['site.test'],
+        'allowLoopbackForPrivateHosts' => true,
+    ]);
+
+    expect(fn () => $validator->validate('http://site.test/'))
+        ->toThrow(UrlValidationException::class, 'resolves to an invalid IP address');
+})->with([
+    'ipv4-mapped loopback' => ['::ffff:127.0.0.1'],
+    'nat64 loopback' => ['64:ff9b::7f00:1'],
+    'ipv6 unspecified' => ['::'],
+    'ipv4 unspecified' => ['0.0.0.0'],
+    'aws metadata ip' => ['169.254.169.254'],
+    'link-local v4' => ['169.254.1.1'],
+    'cgnat' => ['100.64.0.1'],
+]);
+
 it('lets validateIp() allow private IPs', function () {
     $validator = new UrlValidator;
 

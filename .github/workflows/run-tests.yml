@@ -51,5 +51,9 @@ jobs:
       - name: List Installed Dependencies
         run: composer show -D
 
+      # ResolveHostIpsTest needs a hostname that only the hosts file resolves
+      - name: Add a hosts file entry
+        run: echo "127.0.0.1 hosts-file-only.url-validator.test" | sudo tee -a /etc/hosts
+
       - name: Execute tests
         run: vendor/bin/pest --ci

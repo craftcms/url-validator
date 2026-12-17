@@ -73,7 +73,7 @@ if you need to check those pieces individually.
 
 ### Customizing DNS resolution
 
-By default hostnames are resolved against the system DNS. You can pass a custom resolver to the
+By default hostnames are resolved against the system DNS. Hostnames that DNS can’t resolve are looked up in the hosts file (e.g. `/etc/hosts`), which only returns IPv4 addresses. You can pass a custom resolver to the
 constructor — useful for testing, or for plugging in a caching/alternate resolver:
 
 ```php
@@ -92,6 +92,7 @@ The following options can also be configured by passing an array to the construc
 - `ipv4FilterFlags` (the `FILTER_FLAG_IPV4` will always be added automatically)
 - `ipv6FilterFlags` (the `FILTER_FLAG_IPV6` will always be added automatically)
 - `allowedPrivateHosts` (see [Allowing internal hosts](#allowing-internal-hosts))
+- `allowLoopbackForPrivateHosts` (see [Allowing internal hosts](#allowing-internal-hosts))
 
 See the codebase for the default values and expected types.
 
@@ -118,9 +119,19 @@ $validator = new UrlValidator(options: [
 - `*` isn’t allowed anywhere else, and a bare `*` isn’t allowed at all. Invalid patterns throw an `InvalidArgumentException`.
 - Only the private-range check is relaxed for these hosts. Loopback, link-local, reserved and cloud-metadata addresses, and disallowed hostnames such as `kubernetes.default.svc`, are still rejected.
 
+To let these hosts also resolve to loopback addresses (`127.0.0.0/8` and `::1`), such as when an app fetches URLs from its own local site, enable `allowLoopbackForPrivateHosts`. Only enable it in local development.
+
+```php
+$validator = new UrlValidator(options: [
+    'allowedPrivateHosts' => ['my-site.test'],
+    'allowLoopbackForPrivateHosts' => true,
+]);
+```
+
 > [!WARNING]
 > - Only list hostnames whose DNS you control.
 > - List individual services rather than whole internal domains. Every listed host is reachable by anyone who can make your app send a request to it.
+> - Only enable `allowLoopbackForPrivateHosts` in development, and avoid wildcard patterns when it’s enabled. A pattern like `*.ddev.site` matches every subdomain, and they all resolve to `127.0.0.1` in public DNS, so any URL on them can reach every port on the server itself.
 
 ### Pinning with curl
 
