@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.0 - 2026-12-21
 
 - Added the `allowLoopbackForPrivateHosts` option, which lets the hosts in `allowedPrivateHosts` also resolve to loopback addresses. ([#11](https://github.com/craftcms/url-validator/pull/11))
 - Hostnames that DNS can’t resolve are now looked up in the hosts file. ([craftcms/feed-me#1810](https://github.com/craftcms/feed-me/issues/1810), [#11](https://github.com/craftcms/url-validator/pull/11))
