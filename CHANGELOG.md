@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Changed `GuzzleMiddleware` to throw `GuzzleUrlValidationException` instead of plain `UrlValidationException` to comply with PSR-18. ([#14](https://github.com/craftcms/url-validator/pull/14))
+
 ## 1.3.0 - 2026-12-21
 
 - Added the `allowLoopbackForPrivateHosts` option, which lets the hosts in `allowedPrivateHosts` also resolve to loopback addresses. ([#11](https://github.com/craftcms/url-validator/pull/11))
