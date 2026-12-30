@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use CraftCms\UrlValidator\GuzzleMiddleware;
-use CraftCms\UrlValidator\UrlValidationException;
+use CraftCms\UrlValidator\GuzzleUrlValidationException;
 use CraftCms\UrlValidator\UrlValidator;
 use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
@@ -99,7 +99,7 @@ it('blocks disallowed redirect targets before they are requested', function (str
     ], mappedValidator($dns), $log);
 
     expect(fn () => $client->get('https://example.com/a'))
-        ->toThrow(UrlValidationException::class, $exception)
+        ->toThrow(GuzzleUrlValidationException::class, $exception)
         ->and(array_column($log, 'url'))->toBe(['https://example.com/a']);
 })->with([
     'host resolving to a private ip' => ['http://evil.example/', 'resolves to an invalid IP address'],
@@ -163,5 +163,5 @@ it('uses a default validator', function () {
 
     // an IP literal is rejected before any DNS lookup happens
     expect(fn () => (new Client(['handler' => $stack]))->get('http://127.0.0.1/'))
-        ->toThrow(UrlValidationException::class, 'contains an invalid hostname');
+        ->toThrow(GuzzleUrlValidationException::class, 'contains an invalid hostname');
 });

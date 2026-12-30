@@ -31,14 +31,18 @@ class GuzzleMiddleware
             return static function (RequestInterface $request, array $options) use ($handler, $validator) {
                 $url = (string) $request->getUri();
 
-                if (defined('CURLOPT_RESOLVE')) {
-                    // Pin the hostname/port to the IPs we just validated.
-                    $options['curl'][CURLOPT_RESOLVE] = $validator->curlResolve($url);
-                    // with `stream` on, Guzzle uses its stream handler, which ignores curl options and so the pin
-                    $options['stream'] = false;
-                } else {
-                    // the stream handler can’t pin, so only validate
-                    $validator->validate($url);
+                try {
+                    if (defined('CURLOPT_RESOLVE')) {
+                        // Pin the hostname/port to the IPs we just validated.
+                        $options['curl'][CURLOPT_RESOLVE] = $validator->curlResolve($url);
+                        // with `stream` on, Guzzle uses its stream handler, which ignores curl options and so the pin
+                        $options['stream'] = false;
+                    } else {
+                        // the stream handler can’t pin, so only validate
+                        $validator->validate($url);
+                    }
+                } catch (UrlValidationException $e) {
+                    throw new GuzzleUrlValidationException($e->getMessage(), $request);
                 }
 
                 return $handler($request, $options);

@@ -144,7 +144,7 @@ curl_setopt($ch, CURLOPT_RESOLVE, $validator->curlResolve($url));
 
 ### Using with Guzzle
 
-Requires `guzzlehttp/guzzle`. `GuzzleMiddleware` validates and pins every request a Guzzle client sends, including the ones sent while following redirects. A disallowed URL makes the request throw an `UrlValidationException`.
+Requires `guzzlehttp/guzzle`. `GuzzleMiddleware` validates and pins every request a Guzzle client sends, including the ones sent while following redirects. A disallowed URL makes the request throw an `GuzzleUrlValidationException`.
 
 If the client has already been created, you can add the middleware to its handler stack:
 
